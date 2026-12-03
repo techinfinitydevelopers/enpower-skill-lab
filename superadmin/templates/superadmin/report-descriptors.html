@@ -1,0 +1,175 @@
+{% extends 'superadmin/base.html' %}
+{% load static %}
+
+{% block title %}Report Descriptors - Super Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .rd-page { padding: 1.5rem; max-width: 1200px; }
+    .rd-head { margin-bottom: 1.25rem; }
+    .rd-title { font-size: 1.5rem; font-weight: 700; color: #1f2937; margin: 0; }
+    .rd-sub { color: #6b7280; font-size: .85rem; margin: .3rem 0 0; line-height: 1.5; }
+
+    .rd-bands { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 20px; }
+    .rd-band { font-size: .72rem; font-weight: 700; color: #5A1F6E; background: rgba(90,31,110,.08);
+               border: 1px solid rgba(90,31,110,.15); border-radius: 999px; padding: 5px 12px; }
+
+    .rd-card { background: #fff; border: 1px solid #e5e7eb; border-radius: .75rem;
+               padding: 1.1rem 1.25rem; margin-bottom: .9rem; }
+    .rd-card-head { display: flex; align-items: baseline; justify-content: space-between;
+                    gap: 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .rd-name { font-size: .98rem; font-weight: 700; color: #1f2937; }
+    .rd-code { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+               color: #5A1F6E; }
+    .rd-state { font-size: .7rem; font-weight: 700; color: #9ca3af; }
+    .rd-state.done { color: #16a34a; }
+
+    .rd-label { display: block; font-size: .67rem; font-weight: 700; letter-spacing: .05em;
+                text-transform: uppercase; color: #9ca3af; margin: .7rem 0 .3rem; }
+    .rd-input { width: 100%; border: 1px solid #e5e7eb; border-radius: .5rem; padding: .55rem .7rem;
+                font-size: .85rem; color: #374151; font-family: inherit; line-height: 1.5; resize: vertical; }
+    .rd-input:focus { outline: none; border-color: #5A1F6E; }
+
+    .rd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+    @media (max-width: 900px) { .rd-grid { grid-template-columns: 1fr; } }
+
+    .rd-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.1rem; }
+    .rd-tab { font-size: .82rem; font-weight: 600; padding: .45rem 1rem; border-radius: .5rem;
+              border: 1px solid #e5e7eb; background: #fff; color: #6b7280; text-decoration: none; }
+    .rd-tab.active { background: #5A1F6E; border-color: #5A1F6E; color: #fff; }
+
+    .rd-section { font-size: 1.05rem; font-weight: 700; color: #5A1F6E; margin: 1.6rem 0 .8rem; }
+    .rd-save-bar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e5e7eb;
+                   padding: .9rem 0; margin-top: 1.2rem; display: flex; align-items: center;
+                   justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .rd-save { background: #5A1F6E; color: #fff; border: none; border-radius: .5rem;
+               padding: .6rem 1.6rem; font-size: .9rem; font-weight: 600; cursor: pointer; }
+    .rd-save:hover { background: #4a1a5c; }
+    .rd-note { font-size: .78rem; color: #9ca3af; }
+
+    .rd-typos { background: #fffbeb; border: 1px solid #fde68a; border-radius: .6rem;
+                padding: .9rem 1.1rem; margin-bottom: 1.2rem; }
+    .rd-typos summary { font-size: .82rem; font-weight: 700; color: #92400e; cursor: pointer; }
+    .rd-typos ul { margin: .6rem 0 0; padding-left: 1.1rem; }
+    .rd-typos li { font-size: .78rem; color: #78350f; line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rd-page">
+    <div class="rd-head">
+        <h1 class="rd-title">Report Descriptors</h1>
+        <p class="rd-sub">
+            The words the project report shows a student. Each profile has a short description,
+            and each competency has a guiding question plus three write-ups — the report shows
+            whichever one the student's score falls into.
+        </p>
+    </div>
+
+    <div class="rd-bands">
+        <span class="rd-band">Needs Improvement — below 4</span>
+        <span class="rd-band">Developing — 4 to under 7</span>
+        <span class="rd-band">Proficient — 7 and above</span>
+    </div>
+
+    {% if known_typos %}
+    <details class="rd-typos">
+        <summary>{{ known_typos|length }} wording slips in the supplied document, left exactly as written</summary>
+        <ul>
+            {% for where, note in known_typos %}
+            <li><strong>{{ where }}</strong> — {{ note }}</li>
+            {% endfor %}
+        </ul>
+        <p style="font-size:.76rem; color:#92400e; margin:.7rem 0 0;">
+            These were loaded as supplied rather than corrected. Edit them here when the final wording is agreed.
+        </p>
+    </details>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="rd-section">Profiles</div>
+        {% for p in profiles %}
+        <div class="rd-card">
+            <div class="rd-card-head">
+                <div>
+                    <span class="rd-code">Profile {{ p.number }}</span>
+                    <div class="rd-name">{{ p.name }}</div>
+                </div>
+                <span class="rd-state {% if p.student_descriptor %}done{% endif %}">
+                    {% if p.student_descriptor %}Written{% else %}Not written yet{% endif %}
+                </span>
+            </div>
+            <label class="rd-label" for="profile_{{ p.id }}">What the student reads</label>
+            <textarea class="rd-input" rows="3" id="profile_{{ p.id }}" name="profile_{{ p.id }}">{{ p.student_descriptor }}</textarea>
+        </div>
+        {% endfor %}
+
+        <div class="rd-section">Competencies</div>
+
+        <div class="rd-tabs">
+            {% for f in frameworks %}
+            <a class="rd-tab {% if active_fw and f.id == active_fw.id %}active{% endif %}"
+               href="?framework={{ f.id }}">{{ f.name }}</a>
+            {% endfor %}
+        </div>
+
+        {% if active_fw %}
+        <p class="rd-note" style="margin:-.5rem 0 1rem;">
+            {{ filled }} of {{ competencies|length }} competencies in {{ active_fw.name }} have all four fields written.
+            Saving affects only this framework.
+        </p>
+        {% endif %}
+
+        {% for row in competencies %}
+        <div class="rd-card">
+            <input type="hidden" name="competency_id" value="{{ row.competency.id }}">
+            <div class="rd-card-head">
+                <div>
+                    <span class="rd-code">{{ row.competency.code }}</span>
+                    <div class="rd-name">{{ row.competency.name }}</div>
+                </div>
+                <span class="rd-state {% if row.descriptor.is_filled %}done{% endif %}">
+                    {% if row.descriptor.is_filled %}Written{% elif row.descriptor %}Partly written{% else %}Not written yet{% endif %}
+                </span>
+            </div>
+
+            <label class="rd-label" for="question_{{ row.competency.id }}">Guiding question</label>
+            <textarea class="rd-input" rows="2" id="question_{{ row.competency.id }}"
+                      name="question_{{ row.competency.id }}">{% if row.descriptor %}{{ row.descriptor.guiding_question }}{% endif %}</textarea>
+
+            <div class="rd-grid">
+                <div>
+                    <label class="rd-label" for="ni_{{ row.competency.id }}">Needs Improvement — below 4</label>
+                    <textarea class="rd-input" rows="5" id="ni_{{ row.competency.id }}"
+                              name="ni_{{ row.competency.id }}">{% if row.descriptor %}{{ row.descriptor.needs_improvement }}{% endif %}</textarea>
+                </div>
+                <div>
+                    <label class="rd-label" for="dev_{{ row.competency.id }}">Developing — 4 to under 7</label>
+                    <textarea class="rd-input" rows="5" id="dev_{{ row.competency.id }}"
+                              name="dev_{{ row.competency.id }}">{% if row.descriptor %}{{ row.descriptor.developing }}{% endif %}</textarea>
+                </div>
+                <div>
+                    <label class="rd-label" for="pro_{{ row.competency.id }}">Proficient — 7 and above</label>
+                    <textarea class="rd-input" rows="5" id="pro_{{ row.competency.id }}"
+                              name="pro_{{ row.competency.id }}">{% if row.descriptor %}{{ row.descriptor.proficient }}{% endif %}</textarea>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="rd-card" style="text-align:center; color:#9ca3af;">
+            No active competencies in this framework.
+        </div>
+        {% endfor %}
+
+        <div class="rd-save-bar">
+            <span class="rd-note">
+                Clearing all four fields on a competency removes its write-up; the report then shows
+                the competency and its score as before.
+            </span>
+            <button type="submit" class="rd-save">Save Descriptors</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

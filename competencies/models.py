@@ -158,6 +158,12 @@ class Profile(models.Model):
     """
     number = models.PositiveSmallIntegerField(unique=True)
     name   = models.CharField(max_length=100)
+    # What the student reads about this profile on their report, written in
+    # the second person ("Your strength lies in..."). Held here rather than in
+    # a template so the client can reword it without a release.
+    student_descriptor = models.TextField(
+        blank=True,
+        help_text='Shown to the student when this profile is one of their top matches.')
     primary_competencies   = models.ManyToManyField(
         Competency, related_name='primary_profiles',   blank=True)
     secondary_competencies = models.ManyToManyField(
@@ -477,3 +483,62 @@ class RubricCriterion(models.Model):
 
     def __str__(self):
         return f"Rubric {self.assessment_id} / {self.competency.code}"
+
+
+class CompetencyDescriptor(models.Model):
+    """The guiding question and the three write-ups for one competency.
+
+    The report used to show a competency's name and its score and nothing
+    else, which told a family what was measured but not what it means. The
+    client supplied, for every competency, a question the student can answer
+    for themselves and three write-ups -- one for each band of achievement.
+    The report shows the question and whichever write-up the score falls into.
+
+    The bands here are the client's own, from the descriptor document:
+
+        Needs Improvement   below 4
+        Developing          4 to below 7
+        Proficient          7 and above
+
+    They are NOT the letter grades in competencies/grading.py. Those run
+    A+ / A / B / C / D over five bands and answer a different question -- a
+    score of 2 is a D there and "Needs Improvement" here, and a score of 3.5
+    is a C there and still "Needs Improvement" here. Reusing one for the other
+    would put a letter on a paragraph that was never written for it.
+
+    One row per competency, so a competency with nothing written for it simply
+    has no row and the report falls back to showing the name and score alone,
+    exactly as before.
+    """
+    competency = models.OneToOneField(
+        'Competency', on_delete=models.CASCADE, related_name='descriptor')
+    guiding_question = models.TextField(
+        blank=True,
+        help_text='The heading the student reads, e.g. "How well do you plan '
+                  'and organise the steps needed to complete a task?"')
+    needs_improvement = models.TextField(
+        blank=True, help_text='Shown for a score below 4.')
+    developing = models.TextField(
+        blank=True, help_text='Shown for a score from 4 to below 7.')
+    proficient = models.TextField(
+        blank=True, help_text='Shown for a score of 7 and above.')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['competency__sub_pillar__sp_number', 'competency__code']
+        verbose_name = 'Competency descriptor'
+
+    def __str__(self):
+        return f"Descriptor — {self.competency.code}"
+
+    def text_for(self, score):
+        """The write-up for a score, or '' when none was written."""
+        from .descriptors import band_for
+
+        band = band_for(score)
+        return getattr(self, band, '') if band else ''
+
+    @property
+    def is_filled(self):
+        return bool(self.guiding_question and self.needs_improvement
+                    and self.developing and self.proficient)

@@ -4273,3 +4273,102 @@ def export_credentials(request):
             ])
 
     return response
+
+
+@login_required
+@user_passes_test(is_superadmin)
+def report_descriptors(request):
+    """The written feedback the project report shows.
+
+    Phase 2, slide 48. Each profile carries a description the student reads,
+    and each competency carries a guiding question and three write-ups, one
+    per band of achievement. The report picks the write-up the score falls
+    into.
+
+    Held here rather than in a template so the client can reword any of it
+    without a release — these are their words, on a page a parent reads.
+
+    The bands are the client's own: below 4, 4 to below 7, and 7 and above.
+    They are not the A+/A/B/C/D letter grades, which run over five bands and
+    answer a different question.
+    """
+    from competencies.descriptor_data import KNOWN_TYPOS
+    from competencies.models import CompetencyDescriptor, Framework
+
+    frameworks = list(Framework.objects.order_by('order', 'name'))
+
+    try:
+        active_fw_id = int(request.GET.get('framework', 0))
+    except (ValueError, TypeError):
+        active_fw_id = 0
+    active_fw = (next((f for f in frameworks if f.id == active_fw_id), None)
+                 or (frameworks[0] if frameworks else None))
+
+    if request.method == 'POST':
+        saved = 0
+
+        for profile in Profile.objects.all():
+            key = f'profile_{profile.id}'
+            if key in request.POST:
+                text = request.POST.get(key, '').strip()
+                if text != (profile.student_descriptor or ''):
+                    profile.student_descriptor = text
+                    profile.save(update_fields=['student_descriptor'])
+                    saved += 1
+
+        # A competency is only touched when its own fields were posted, so
+        # saving one framework's tab never blanks another's.
+        for cid in request.POST.getlist('competency_id'):
+            if not str(cid).isdigit():
+                continue
+            fields = {
+                'guiding_question':  request.POST.get(f'question_{cid}', '').strip(),
+                'needs_improvement': request.POST.get(f'ni_{cid}', '').strip(),
+                'developing':        request.POST.get(f'dev_{cid}', '').strip(),
+                'proficient':        request.POST.get(f'pro_{cid}', '').strip(),
+            }
+            existing = CompetencyDescriptor.objects.filter(competency_id=cid).first()
+            if not any(fields.values()):
+                # Everything cleared: drop the row so the report falls back to
+                # the plain competency line rather than printing empty space.
+                if existing:
+                    existing.delete()
+                    saved += 1
+                continue
+            if existing and all(getattr(existing, k) == v
+                                for k, v in fields.items()):
+                continue
+            CompetencyDescriptor.objects.update_or_create(
+                competency_id=cid, defaults=fields)
+            saved += 1
+
+        messages.success(
+            request,
+            f'{saved} descriptor(s) saved.' if saved
+            else 'Nothing changed.')
+        back = request.path + (f'?framework={active_fw.id}' if active_fw else '')
+        return redirect(back)
+
+    competencies = []
+    if active_fw:
+        written = {d.competency_id: d for d in
+                   CompetencyDescriptor.objects.filter(
+                       competency__sub_pillar__pillar__framework_ref=active_fw)}
+        for c in (Competency.objects
+                  .filter(status='Active',
+                          sub_pillar__pillar__framework_ref=active_fw)
+                  .select_related('sub_pillar')
+                  .order_by('sub_pillar__sp_number', 'code')):
+            competencies.append({'competency': c, 'descriptor': written.get(c.id)})
+
+    filled = sum(1 for row in competencies
+                 if row['descriptor'] and row['descriptor'].is_filled)
+
+    return render(request, 'superadmin/report-descriptors.html', {
+        'frameworks':   frameworks,
+        'active_fw':    active_fw,
+        'profiles':     Profile.objects.order_by('number'),
+        'competencies': competencies,
+        'filled':       filled,
+        'known_typos':  KNOWN_TYPOS,
+    })

@@ -17,6 +17,7 @@ from django.shortcuts import get_object_or_404
 def build_project_report_context(student, project_id, nav_back_url='',
                                  nav_back_label='', nav_next_url=''):
     """Everything `student/_report_body.html` needs for one project report."""
+    from competencies.descriptors import attach_descriptors
     from competencies.engine import (get_per_assessment_breakdown,
                                      group_by_sub_pillar,
                                      refresh_competency_labels)
@@ -34,6 +35,11 @@ def build_project_report_context(student, project_id, nav_back_url='',
     refresh_competency_labels(all_scores, report.skills_to_work_on,
                               report.top_5_competencies,
                               report.common_strengths)
+
+    # The client's written feedback for each competency at the score it was
+    # given. Added after the labels are refreshed, so a renamed competency
+    # still finds its words.
+    attach_descriptors(all_scores)
 
     def label(score):
         if score >= 8:
@@ -53,9 +59,18 @@ def build_project_report_context(student, project_id, nav_back_url='',
         for pr in (Profile.objects.filter(id__in=prof_ids)
                    .prefetch_related('primary_competencies')):
             prof_tags[pr.id] = [c.name for c in pr.primary_competencies.all()[:3]]
+    # The profile's own description, read live rather than from the frozen
+    # report, so rewording it reaches every report at once -- the same reason
+    # competency labels are refreshed above.
+    prof_text = {}
+    if prof_ids:
+        prof_text = dict(Profile.objects.filter(id__in=prof_ids)
+                         .values_list('id', 'student_descriptor'))
+
     for p in profiles:
         p['match_percent'] = int(round((p.get('score') or 0) * 10))
         p['tags'] = prof_tags.get(p.get('profile_id'), [])
+        p['descriptor'] = prof_text.get(p.get('profile_id')) or ''
 
     overall = round(sum(values) / len(values), 1) if values else 0
 

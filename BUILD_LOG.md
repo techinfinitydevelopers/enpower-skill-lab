@@ -2,6 +2,99 @@
 
 Chronological record of completed tasks (per org policy: log after each completed task).
 
+## 2026-12-03 - The written feedback on the project report
+
+    "New project Report - Priority before Dec"   -- Phase 2 deck, slide 48
+
+### A correction first
+
+Two slides carry "Priority before Dec" -- 36 (Skill profile view) and 48.
+Neither showed up when this deck was first read, because that copy was an
+older one; the client has since updated it. Slide 48 is built here. Slide 36
+is still open.
+
+A second correction, and the more expensive one: the descriptor document was
+reported as holding 14 competencies against the platform's 15, with "Quality
+& Quantity Evaluation" missing, which was written up as a framework change
+worth another ten hours and a question to the client. That was wrong. The
+document holds 15. The first extraction dropped "Evaluating Products"
+because its row straddled a page break. The two lists match one for one, in
+order; only the names differ.
+
+### What the report was missing
+
+It showed a competency's name and its score. That tells a family what was
+measured, not what it means. The client supplied, for each of the eight
+profiles, a description written to the student, and for each of the fifteen
+competencies a guiding question plus three write-ups.
+
+### Three banding schemes now exist, and they disagree
+
+    letter grades (grading.py)   9 / 7 / 5 / 3 / 0   ->  A+ A B C D
+    report chips                 8 / 6 / 4           ->  Very Strong ... 
+    descriptors (this work)      7 / 4               ->  Proficient ...
+
+A score of 3.5 is a C, an Emerging and a Needs Improvement. Borrowing one
+scheme for another would print a paragraph under a label it was never written
+for, so `competencies/descriptors.py` carries its own bands and says why.
+`verify_descriptors.py` checks the boundaries one by one -- 3.9 and 4, 6.9 and
+7 -- and separately asserts that the three schemes still disagree, so nobody
+"tidies" them together later.
+
+The chips and the letters were left alone. Aligning them is a product
+decision, not a tidy-up.
+
+### Nothing written means nothing shown
+
+A competency with no write-up renders exactly as it did before -- not as an
+empty box. There is a check that counts the rendered blocks rather than the
+class name, because the stylesheet names the same class and made an empty
+block look filled.
+
+### The text is verbatim
+
+`competencies/descriptor_data.py` holds the supplied copy with the client's
+own slips in it -- "Your are a tech expert", "demostrate", "if differents
+vocations", "you can working on". None were quietly corrected. This is
+student-facing copy and changing a word unasked is how a report ends up
+saying something the client never approved. The eleven known slips are listed
+in the file, surfaced on the Super Admin screen, and printed by
+`manage.py load_descriptors --typos`.
+
+### Matched by name, never guessed
+
+The document renames most competencies, so each entry lists the document's
+name and the platform's current name, and attaches to whichever exists. A
+name matching several competencies is correct -- the same competency exists
+under more than one framework and each copy needs its own row. Anything
+matching nothing is reported and left alone.
+
+The loader writes nothing without `--apply`.
+
+### One report, three readers -- now actually three
+
+`student/views.py` still built its own context; it is the last of the three to
+move onto `competencies/report_context.py`. Sixty lines went. The suite reads
+one report through the student and then the parent and compares the words.
+
+### Verified
+
+`verify_descriptors.py`, 44 checks. Also green: `verify_pages.py` 134,
+`verify_reports.py` 53, `verify_grading.py` 86,
+`verify_sa_student_reports.py` 25, `verify_phase2_nav.py` 32,
+`verify_clone_assessment.py` 23, `verify_project_files.py` 26,
+`verify_school_logo.py` 31, `verify_division_filter.py` 44.
+
+### Not done here
+
+Nothing was loaded into production. The migration adds the field and the
+table; the words arrive only when `load_descriptors --apply` is run there,
+and the dry run should be read first -- this installation's competency names
+are seed placeholders, so the local run matches nothing, which is the command
+working rather than failing.
+
+Not seen in a browser.
+
 ## 2026-11-27 - The rest of the Phase 2 small changes
 
 Six of the thirteen were still open. Three stay open and are named at the

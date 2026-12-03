@@ -206,92 +206,22 @@ def student_reports(request):
 @login_required
 @user_passes_test(is_student)
 def student_report_detail(request, project_id):
-    from competencies.models import ProjectReport, Profile
-    from django.shortcuts import get_object_or_404
+    """One project report, as the student reads it.
 
-    student = getattr(request.user, 'student_profile', None) or getattr(request.user, 'student', None)
+    The context is built by competencies.report_context, the same assembly
+    the parent and the principal use. It held three copies of this once, and
+    that is how one child ends up with two different reports.
+    """
+    from competencies.report_context import build_project_report_context
+
+    student = (getattr(request.user, 'student_profile', None)
+               or getattr(request.user, 'student', None))
     if not student:
         messages.error(request, 'Student profile not found.')
         return redirect('student:student_reports')
 
-    report = get_object_or_404(ProjectReport, student=student, project_id=project_id)
-
-    # Categorize competencies by score label
-    all_scores = report.all_competency_scores or []
-
-    # Every stored list that renders a competency name, so a rename shows the
-    # same way here as in the live per-assessment breakdown further down.
-    from competencies.engine import refresh_competency_labels
-    refresh_competency_labels(
-        all_scores, report.skills_to_work_on, report.top_5_competencies,
-        report.common_strengths
-    )
-
-    def get_label(score):
-        if score >= 8:   return 'very_strong'
-        if score >= 6:   return 'strong'
-        if score >= 4:   return 'emerging'
-        return 'skill_to_work_on'
-
-    very_strong = [c for c in all_scores if get_label(c['score']) == 'very_strong']
-    strong      = [c for c in all_scores if get_label(c['score']) == 'strong']
-    emerging    = [c for c in all_scores if get_label(c['score']) == 'emerging']
-
-    # Overall level (mean) + enrich profiles with match % and competency tags (skill2 UI).
-    vals = [c['score'] for c in all_scores if c.get('score') is not None]
-    overall = round(sum(vals) / len(vals), 1) if vals else 0
-
-    profiles = report.top_3_profiles or []
-    prof_ids = [p['profile_id'] for p in profiles if p.get('profile_id')]
-    prof_tags = {}
-    if prof_ids:
-        for pr in Profile.objects.filter(id__in=prof_ids).prefetch_related('primary_competencies'):
-            prof_tags[pr.id] = [c.name for c in pr.primary_competencies.all()[:3]]
-    for p in profiles:
-        p['match_percent'] = int(round((p.get('score') or 0) * 10))
-        p['tags'] = prof_tags.get(p.get('profile_id'), [])
-    best_match = profiles[0]['match_percent'] if profiles else 0
-
-    # Get teacher feedback
-    from competencies.models import StudentAssessmentFeedback, StudentProjectFeedback
-    feedbacks = StudentAssessmentFeedback.objects.filter(
-        student=student,
-        assessment__project_id=project_id
-    ).select_related('entered_by').order_by('-updated_at')
-
-    # The coach's overall note on the project. Teachers have been able to save
-    # this for a while, but nothing rendered it — so students never saw it.
-    project_feedback = StudentProjectFeedback.objects.filter(
-        student=student, project_id=project_id
-    ).select_related('entered_by').first()
-
-    # Per-assessment breakdown so the report shows progress across the project,
-    # not just the aggregated final score per competency.
-    from competencies.engine import get_per_assessment_breakdown, group_by_sub_pillar
-    assessment_breakdown = get_per_assessment_breakdown(student, report.project)
-    sub_pillar_groups = group_by_sub_pillar(all_scores)
-
-    # Letter grades. Nothing is stored as a letter -- the score stays out of ten
-    # in the database, where the coach reads it, and the page prints the letter
-    # the family sees. The template does the conversion through the `grade`
-    # filter; only the Overall Level card needs it here, because an unscored
-    # report has an overall of 0 and 0 is a perfectly good D.
-    from competencies.grading import grade_for
-
-    return render(request, 'student/report-detail.html', {
-        'student':     student,
-        'report':      report,
-        'very_strong': very_strong,
-        'strong':      strong,
-        'emerging':    emerging,
-        'feedbacks':   feedbacks,
-        'project_feedback': project_feedback,
-        'overall_score': overall,
-        'overall_grade': grade_for(overall) if vals else None,
-        'best_match':  best_match,
-        'assessment_breakdown': assessment_breakdown,
-        'sub_pillar_groups': sub_pillar_groups,
-    })
+    context = build_project_report_context(student, project_id)
+    return render(request, 'student/report-detail.html', context)
 
 
 @login_required

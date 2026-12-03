@@ -102,6 +102,8 @@ urlpatterns = [
     path('skill-passport/project-assessment/', views.project_assessment, name='project_assessment'),
     path('skill-passport/custom-framework/', views.custom_framework, name='custom_framework'),
     path('skill-passport/manage-frameworks/', views.manage_frameworks, name='manage_frameworks'),
+    # The written feedback the project report shows (Phase 2, slide 48).
+    path('skill-passport/report-descriptors/', views.report_descriptors, name='report_descriptors'),
     # ESL Products
     path('esl-products/', views.esl_products, name='esl_products'),
     path('esl-products/add/', views.esl_product_add, name='esl_product_add'),

@@ -81,6 +81,7 @@ parent's view of their child's report, so both stay identical.
                     <div class="pc-match-badge">{{ p.match_percent }}% Match {% if forloop.first %}🔥{% elif forloop.counter == 2 %}⚡{% else %}✨{% endif %}</div>
                 </div>
                 <div class="pc-role">{{ p.profile_name }}</div>
+                {% if p.descriptor %}<div class="pc-descriptor">{{ p.descriptor }}</div>{% endif %}
                 <div class="pc-tags">
                     {% for tag in p.tags %}<span class="pc-tag">{{ tag }}</span>{% endfor %}
                 </div>
@@ -165,6 +166,25 @@ parent's view of their child's report, so both stay identical.
                     <div class="cr-stars"></div>
                 </div>
             </div>
+            {% comment %}
+                The client's own words for this competency at this score.
+                Shown once, in the full list, where every competency appears
+                exactly once -- repeating a paragraph in the top five and the
+                sub-pillar view as well would say the same thing three times.
+                A competency with nothing written for it simply shows the row
+                as it always did.
+            {% endcomment %}
+            {% if c.guiding_question or c.descriptor %}
+            <div class="comp-note">
+                {% if c.guiding_question %}<div class="comp-note-q">{{ c.guiding_question }}</div>{% endif %}
+                {% if c.descriptor %}
+                <div class="comp-note-body">
+                    {% if c.band_label %}<span class="comp-note-band">{{ c.band_label }}</span>{% endif %}
+                    {{ c.descriptor }}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
                 {% endfor %}
             </div>
         </details>
