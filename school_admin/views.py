@@ -28,7 +28,10 @@ def school_admin_dashboard(request):
 
     # The four grade-wise panels (presentation slide 52), from the shared
     # component every role's report screens use, scoped to this one school.
-    panels = report_panels.build([school.id], month=(request.GET.get('month') or None)) if school else None
+    panels = report_panels.build(
+        [school.id],
+        month=(request.GET.get('month') or None),
+        profile_grade=(request.GET.get('profile_grade') or None)) if school else None
     total_students = panels['distribution']['total'] if panels else 0
 
 

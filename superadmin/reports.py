@@ -23,7 +23,12 @@ def platform_analytics(request):
     selected = next((s for s in schools if str(s.id) == requested), None)
 
     scope = [selected.id] if selected else [s.id for s in schools]
-    panels = report_panels.build(scope, month=(request.GET.get('month') or None))
+    panels = report_panels.build(
+        scope,
+        month=(request.GET.get('month') or None),
+        # The grade selector belongs to the eight-profile card alone; the
+        # other panels are not narrowed by it.
+        profile_grade=(request.GET.get('profile_grade') or None))
 
     # Carried into the month selector so changing month keeps the school filter.
     carry = {'school': requested} if requested else {}

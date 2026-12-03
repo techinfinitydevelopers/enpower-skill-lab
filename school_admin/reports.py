@@ -18,7 +18,10 @@ from .views import is_school_admin
 
 
 def _panels_for(request, school):
-    return report_panels.build([school.id], month=(request.GET.get('month') or None))
+    return report_panels.build(
+        [school.id],
+        month=(request.GET.get('month') or None),
+        profile_grade=(request.GET.get('profile_grade') or None))
 
 
 @login_required

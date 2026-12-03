@@ -89,6 +89,45 @@ dashboards that include them stay identical.
                 color:#9ca3af; font-size:.82rem; text-align:center; border:1px dashed #e5e7eb;
                 border-radius:.5rem; padding:1rem; }
 
+
+    /* Phase 2 slide 37: the eight-profile spread. Full width, because eight
+       cards and a totals bar do not fit a half-width panel. Bars are divs so
+       the card prints; the panels are printed by every role that sees them. */
+    .rp-full { grid-column:1 / -1; }
+    .rp-spread-filter select { background:#fff; border:1px solid #e5e7eb; border-radius:.5rem;
+        padding:.4rem .8rem; font-size:.8rem; font-weight:600; color:#1f2937; }
+    .rp-spread { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+        gap:.8rem; padding:.4rem 1.1rem 1rem; }
+    .rp-spread-card { border:1px solid #f1f5f9; border-radius:.7rem; padding:.7rem .8rem .5rem; }
+    .rp-spread-name { font-size:.8rem; font-weight:700; color:#1f2937; margin-bottom:.5rem;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rp-spread-bars { display:flex; align-items:flex-end; gap:.5rem; height:108px; }
+    .rp-spread-bar { flex:1; display:flex; flex-direction:column; align-items:center; height:100%; }
+    .rp-spread-count { font-size:.78rem; font-weight:800; color:#1f2937; margin-bottom:2px; }
+    .rp-spread-track { flex:1; width:100%; display:flex; align-items:flex-end; }
+    .rp-spread-fill { width:100%; min-height:3px; border-radius:.3rem .3rem 0 0; background:#a78bfa; }
+    .rp-spread-grade { font-size:.65rem; color:#6b7280; margin-top:4px; }
+
+    /* One tone per profile, in the order the client's reference uses. */
+    .rp-tone-1 { background:#8b5cf6; }
+    .rp-tone-2 { background:#3b82f6; }
+    .rp-tone-3 { background:#22c55e; }
+    .rp-tone-4 { background:#f97316; }
+    .rp-tone-5 { background:#14b8a6; }
+    .rp-tone-6 { background:#ec4899; }
+    .rp-tone-7 { background:#a855f7; }
+    .rp-tone-8 { background:#10b981; }
+
+    .rp-spread-total { display:flex; align-items:center; gap:1.1rem; flex-wrap:wrap;
+        margin:0 1.1rem 1rem; padding:.7rem 1rem; border-radius:.6rem;
+        background:#faf5ff; font-size:.8rem; color:#4b5563; }
+    .rp-spread-total-label { font-weight:800; color:#6d28d9; }
+    .rp-spread-total-cell strong { color:#1f2937; }
+
+    @media (max-width:600px) {
+        .rp-spread { grid-template-columns:1fr 1fr; }
+    }
+
     @media (max-width:900px) {
         .rp-grid { grid-template-columns:1fr; }
         .rp-side { flex:1 1 100%; }

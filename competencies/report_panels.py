@@ -235,11 +235,15 @@ def top_profiles_by_grade(school_ids, top_n=3):
 
 # ── Everything at once ──────────────────────────────────────────────────
 
-def build(school_ids, month=None, include_profiles=True):
+def build(school_ids, month=None, include_profiles=True, profile_grade=None):
     """All panels for a school set.
 
-    `include_profiles=False` drops the skill-profile panel — the presentation's
+    `include_profiles=False` drops the skill-profile panels — the presentation's
     access matrix places Skill Passport outside the Program Coordinator's remit.
+
+    `profile_grade` narrows the eight-profile distribution to one grade; the
+    other panels are unaffected, since the grade selector belongs to that card
+    alone.
     """
     school_ids = list(school_ids)
     months = attendance_months(school_ids)
@@ -256,4 +260,105 @@ def build(school_ids, month=None, include_profiles=True):
         'school_count': len(school_ids),
     }
     data['profiles'] = top_profiles_by_grade(school_ids) if include_profiles else None
+    # Phase 2 slide 37. Separate from `profiles` above: that one ranks the
+    # three matches, this one places each student by their first.
+    data['profile_spread'] = (profile_distribution(school_ids, profile_grade)
+                              if include_profiles else None)
     return data
+
+
+# ── 5. Student population across all eight profiles ─────────────────────
+
+def profile_distribution(school_ids, grade=None):
+    """How many students sit under each of the eight skill profiles.
+
+    Phase 2, slide 37: "Show grade wise student population distribution across
+    all 8 skill profiles. Consider only the primary (1st) profile to calculate
+    this."
+
+    Two rules follow from that sentence and both matter.
+
+    **Only the first profile counts.** `top_profiles_by_grade` above tallies
+    all three matches, which answers "which profiles come up most often".
+    This answers "where does each student belong", so the second and third
+    matches are ignored.
+
+    **Each student is counted once.** A student with three project reports
+    has three sets of matches; only their most recent report is read, ordered
+    by the project's sequence number and then by when it was generated.
+    Counting every report would inflate a grade by however many projects it
+    has run.
+
+    All eight profiles are returned whether or not anybody matched them: a
+    profile nobody reached is a finding, not a row to leave out.
+    """
+    from competencies.models import Profile, ProjectReport
+
+    reports = (ProjectReport.objects
+               .filter(student__school_id__in=school_ids,
+                       student__is_active=True)
+               .exclude(top_3_profiles=[])
+               .select_related('project')
+               .values_list('student_id', 'student__student_class',
+                            'project__sequence_number', 'generated_at',
+                            'top_3_profiles'))
+
+    # student -> (sort key, grade, first profile name)
+    latest = {}
+    for sid, grade_raw, seq, generated, profiles in reports:
+        first = (profiles or [None])[0]
+        name = (first or {}).get('profile_name') if first else None
+        if not name:
+            continue
+        key = (seq or 0, generated)
+        held = latest.get(sid)
+        if held is None or key > held[0]:
+            latest[sid] = (key, str(grade_raw).strip(), name)
+
+    # Which grades exist is settled before anything is narrowed, so a grade
+    # nobody is in falls back to showing them all rather than emptying the
+    # card -- an empty card reads as "no student has a profile", which is a
+    # different and alarming statement.
+    ordered_grades = sorted({g for _key, g, _name in latest.values() if g},
+                            key=_grade_key)
+
+    wanted = (grade or '').strip()
+    if wanted not in ordered_grades:
+        wanted = ''
+
+    # profile name -> grade -> count
+    tally = defaultdict(lambda: defaultdict(int))
+    for _key, g, name in latest.values():
+        if not g or (wanted and g != wanted):
+            continue
+        tally[name][g] += 1
+
+    shown_grades = [wanted] if wanted else ordered_grades
+
+    rows = []
+    for profile in Profile.objects.order_by('number'):
+        by_grade = [{'grade': g, 'count': tally[profile.name].get(g, 0)}
+                    for g in shown_grades]
+        rows.append({
+            'number': profile.number,
+            'name': profile.name,
+            'by_grade': by_grade,
+            'total': sum(c['count'] for c in by_grade),
+        })
+
+    totals = [{'grade': g,
+               'count': sum(tally[p['name']].get(g, 0) for p in rows)}
+              for g in shown_grades]
+
+    return {
+        'profiles': rows,
+        'grades': shown_grades,
+        'all_grades': ordered_grades,
+        'selected_grade': wanted,
+        'totals': totals,
+        'total': sum(t['count'] for t in totals),
+        # The tallest bar, so the template can scale the rest against it
+        # without a chart library.
+        'peak': max([c['count'] for p in rows for c in p['by_grade']] or [0]),
+        'counted_students': len(latest),
+    }

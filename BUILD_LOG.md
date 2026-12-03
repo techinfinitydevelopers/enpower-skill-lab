@@ -2,6 +2,66 @@
 
 Chronological record of completed tasks (per org policy: log after each completed task).
 
+## 2026-12-03 - Where every student sits across the eight profiles
+
+    "TAB : Reports and Analytics : Show grade wise student population
+     distribution across all 8 skill profiles. Consider only the primary
+     (1st) profile to calculate this."
+                      -- Phase 2 deck, slide 37, "Priority before Dec"
+
+The second of the two priority slides. The reference images on slide 38 were
+pulled out of the deck and read rather than guessed at: eight tiles with a
+bar per grade and a School Total strip beneath, and, with one grade chosen,
+a single ranking of the eight.
+
+### Two sentences, two rules, both quietly breakable
+
+**Only the first profile counts.** A report carries three matches.
+`top_profiles_by_grade`, which already existed, tallies all three and answers
+"which profiles come up most often". This answers "where does each student
+belong", so the second and third are ignored. The two panels sit side by side
+and look similar; a check asserts a second-place match is never counted as a
+placement, so they do not get merged later.
+
+**Each student is counted once.** A student with three project reports has
+three sets of matches. Only the most recent is read -- by the project's
+sequence number, then by when it was generated. Counting every report would
+multiply a grade by however many projects it has run, and the total would
+still look plausible, which is what makes it worth a test. The fixture has a
+student whose first project placed them on one profile and whose second
+placed them on another; both the presence of the later and the absence of the
+earlier are checked.
+
+Inactive students are left out. Another school is counted only when asked
+for.
+
+### A grade nobody is in
+
+Asking for grade 9 at a school that runs 6 and 7 first emptied the card
+entirely -- every count fell to zero while the dropdown still offered 6 and
+7. That reads as "no student has a profile", which is a different and
+alarming statement. The grades are now settled before anything is narrowed,
+and an unknown grade falls back to showing them all.
+
+### Drawn without a chart library
+
+Plain divs scaled against the tallest bar. These panels are shared by four
+roles and get printed; a canvas prints blank.
+
+All eight profiles come back whether or not anyone matched them. A profile
+nobody reached is a finding, not a row to leave out.
+
+### Verified
+
+`verify_profile_spread.py`, 28 checks, including a school with no reports at
+all and the card appearing on both screens the deck names -- School Admin
+reports and Super Admin analytics. Also green: `verify_pages.py` 134,
+`verify_reports.py` 53, `verify_descriptors.py` 44,
+`verify_sa_student_reports.py` 25, `verify_grading.py` 86,
+`verify_phase2_nav.py` 32.
+
+Not seen in a browser.
+
 ## 2026-12-03 - The written feedback on the project report
 
     "New project Report - Priority before Dec"   -- Phase 2 deck, slide 48

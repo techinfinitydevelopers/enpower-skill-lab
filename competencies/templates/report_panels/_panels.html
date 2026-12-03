@@ -185,4 +185,74 @@ profile table where the role has no access to Skill Passport data.
     </div>
     {% endif %}
 
+
+    {% comment %}
+        Phase 2, slide 37: every student placed under one of the eight
+        profiles, counting only the first match on their most recent report.
+        With no grade picked each profile shows one bar per grade; picking a
+        grade narrows every bar to it, which is what the reference images
+        show.
+
+        Drawn with plain divs rather than a chart library: these panels are
+        shared by four roles and get printed, and a canvas prints blank.
+    {% endcomment %}
+    {% if panels.profile_spread %}
+    <div class="rp-panel rp-orange rp-full">
+        <div class="rp-head">
+            <div>
+                <div class="rp-title">Top 8 Skill Profiles &mdash; Grade-wise</div>
+                <div class="rp-sub">Student population distribution across all 8 skill profiles</div>
+            </div>
+            {% if panels.profile_spread.all_grades %}
+            <form method="get" class="rp-spread-filter">
+                {% if panels.month %}<input type="hidden" name="month" value="{{ panels.month }}">{% endif %}
+                <select name="profile_grade" onchange="this.form.submit()">
+                    <option value="">All Grades</option>
+                    {% for g in panels.profile_spread.all_grades %}
+                    <option value="{{ g }}" {% if g == panels.profile_spread.selected_grade %}selected{% endif %}>Grade {{ g }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+        </div>
+
+        {% if panels.profile_spread.total %}
+        <div class="rp-spread">
+            {% for p in panels.profile_spread.profiles %}
+            <div class="rp-spread-card">
+                <div class="rp-spread-name">{{ p.name }}</div>
+                <div class="rp-spread-bars">
+                    {% for cell in p.by_grade %}
+                    <div class="rp-spread-bar">
+                        <div class="rp-spread-count">{{ cell.count }}</div>
+                        <div class="rp-spread-track">
+                            <div class="rp-spread-fill rp-tone-{{ p.number }}"
+                                 style="height:{% widthratio cell.count panels.profile_spread.peak 100 %}%"></div>
+                        </div>
+                        <div class="rp-spread-grade">Gr {{ cell.grade }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="rp-spread-total">
+            <span class="rp-spread-total-label">School Total</span>
+            {% for t in panels.profile_spread.totals %}
+            <span class="rp-spread-total-cell">Gr {{ t.grade }}: <strong>{{ t.count }}</strong></span>
+            {% endfor %}
+            <span class="rp-spread-total-cell">Total: <strong>{{ panels.profile_spread.total }}</strong></span>
+        </div>
+        <div class="rp-foot">
+            Counts each student once, under the first profile on their most recent project report.
+        </div>
+        {% else %}
+        <div class="rp-empty" style="margin:1rem 1.1rem;">
+            No student has been matched to a profile yet.
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
 </div>
