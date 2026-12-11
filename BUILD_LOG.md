@@ -2,6 +2,61 @@
 
 Chronological record of completed tasks (per org policy: log after each completed task).
 
+## 2026-12-11 - A download button that was never wired up
+
+    "BKG School Admin wants to download this school report using the given
+     button but he is not able to"           -- client, 11 Dec
+
+### The export was never broken
+
+Run against BKG on production, the workbook builds and comes back at 7,269
+bytes. Nothing in it fails. The 3 Dec change that added a panel to `build()`
+did not touch it either -- the export reads four named panels and ignores
+anything else.
+
+### The button did nothing at all
+
+`school_admin/templates/school_admin/dashboard.html` carried this:
+
+    <button class="btn-primary-custom">
+        <span class="material-symbols-outlined">download</span>
+        <span>Download School Report</span>
+    </button>
+
+No href, no form, no script -- a grep for the class across every template and
+every static JS file found nothing attached to it. Pressing it did nothing,
+and had done nothing since the dashboard was built. It simply took until now
+for a principal to press it.
+
+The working export is on Reports -> Download Reports, under "Download Excel".
+
+### Linked, not removed
+
+A download control belongs on the dashboard; taking it away would have moved
+the confusion rather than ended it. It is now an anchor to the Download
+Reports page. The existing CSS already carried `text-decoration: none` and a
+hover colour, so the anchor renders identically to the button it replaced --
+no style change was needed.
+
+### Verified
+
+`verify_phase2_nav.py` gains a check that the markup before the label carries
+a link to the download page, and that both the page and its `?export=xlsx`
+answer. Confirmed to fail with the old markup restored and pass with the fix.
+36 checks.
+
+Also green: `verify_pages.py` 134, `verify_reports.py` 53,
+`verify_descriptors.py` 44, `verify_profile_spread.py` 28,
+`verify_sa_student_reports.py` 25.
+
+### Worth a sweep later, not done here
+
+This was found because somebody pressed it. Other controls may be dead the
+same way -- the Class Overview card removed on 27 Nov was hardcoded
+placeholder numbers, which is the same class of problem. A pass over every
+button that has no handler would be worth doing deliberately rather than one
+client report at a time.
+
 ## 2026-12-03 - Where every student sits across the eight profiles
 
     "TAB : Reports and Analytics : Show grade wise student population

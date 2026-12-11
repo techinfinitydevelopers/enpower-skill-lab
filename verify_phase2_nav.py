@@ -207,6 +207,34 @@ def check_class_overview_gone(head_user):
     check('Class Attendance was left alone',
           'nav-class-attendance' in html
           and status(client, '/school-admin/classes/attendance/') in (200, 302))
+    return client
+
+
+def check_dashboard_download_works(client):
+    """The dashboard's download control has to go somewhere.
+
+    It was a bare <button> with no link, no form and no script behind it. A
+    principal pressed it, nothing happened, and it came back as "the download
+    is broken" -- while the export itself worked perfectly on another page. A
+    control that looks live and does nothing is worse than no control.
+    """
+    print('\n3b. the dashboard download button leads somewhere')
+    html = page(client, '/school-admin/dashboard/')
+
+    check('the control is on the dashboard', 'Download School Report' in html)
+
+    # The markup just before the label is what decides whether pressing it
+    # does anything at all.
+    before = html.split('Download School Report')[0][-400:]
+    check('it is a link, not a dead button',
+          '/school-admin/reports/download/' in before)
+
+    check('and that page answers',
+          status(client, '/school-admin/reports/download/') in (200, 302),
+          status(client, '/school-admin/reports/download/'))
+    check('its Excel export answers too',
+          status(client, '/school-admin/reports/download/?export=xlsx') in (200, 302),
+          status(client, '/school-admin/reports/download/?export=xlsx'))
 
 
 # ----------------------------------------------------------------- filters
@@ -291,7 +319,8 @@ def run():
             school, made, coach_user, head_user = build()
             client = check_coach_nav(coach_user)
             check_score_viewing_gone(client)
-            check_class_overview_gone(head_user)
+            head_client = check_class_overview_gone(head_user)
+            check_dashboard_download_works(head_client)
             check_report_filters(client, made)
             check_filter_reaches_everything(client)
             raise Rollback

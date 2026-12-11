@@ -10,10 +10,19 @@
         <h1>Dashboard</h1>
         <p>Monitor your school's overall performance and activity.</p>
     </div>
-    <button class="btn-primary-custom">
+    {% comment %}
+        This was a bare <button> with nothing behind it — no link, no form, no
+        script. A principal pressed it, nothing happened, and it was reported
+        as a broken download. The export itself was fine all along; it lives
+        on the Download Reports page, which is where this now goes.
+
+        Linked rather than removed: a download control belongs on the
+        dashboard, and taking it away would only move the confusion.
+    {% endcomment %}
+    <a href="{% url 'school_admin_download_reports' %}" class="btn-primary-custom">
         <span class="material-symbols-outlined">download</span>
         <span>Download School Report</span>
-    </button>
+    </a>
 </div>
 
 {% if not school %}
