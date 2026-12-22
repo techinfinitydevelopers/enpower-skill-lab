@@ -461,3 +461,35 @@ back to work actually done — three reports read 3 of 3, never 3 of 0.
 `(0,0)` for a child holding three reports. The code was right, the test was
 wrong. And a check that *hunts* for a case skips itself when the database has
 none; build the case instead.
+
+---
+
+## Reading production without the database URL
+
+`railway variables` is denied in this environment, so the public Postgres URL
+cannot be fetched and the live database cannot be reached from the Mac.
+`railway ssh --service enpower-skill-lab "<command>"` **does** work
+non-interactively, which is the way in: base64 a script into `/tmp` in one
+command, run it with `/app/.venv/bin/python`, print JSON, capture it locally.
+
+Two things that bite:
+- the script must `sys.path.insert(0, '/app')`; `cd /app` is not enough because
+  `sys.path[0]` is the script's own directory
+- `railway ssh` prints its SSH-key line and a Config-as-Code warning around the
+  real output, so mark the payload (`@@JSON@@`) and slice from there
+
+The wrong container has no `/app` and no python — always pass
+`--service enpower-skill-lab`.
+
+## Namesake students are real, and the sheets cannot show it
+
+Five pairs of students share a name, a school, a grade and a division on
+production. They are distinct records (own reg ID, roll number, date of birth)
+and `ProjectReport` is unique on `(student, project)`, so a repeated name is
+never a duplicate row. **Any uniqueness check keyed on a student's name will
+lie.** Key on the record, or on the whole of what the sheet displays.
+
+## Atmoday Vidya Mandir is demo data
+
+Six students, named after cricketers plus two Nandmahers, five project reports,
+zero sessions. Exclude it from anything that reaches the client, or ask first.

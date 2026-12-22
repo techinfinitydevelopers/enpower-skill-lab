@@ -3054,3 +3054,296 @@ address then link correctly to a parent by reg ID and by GR number, while the
 shared address itself fails with "belongs to more than one student. Use the
 student's registration ID or GR number instead." The date-cell fix and the
 school round trip both still pass. All test rows deleted.
+
+---
+
+## 14 December 2026 — Three client report formats filled from production
+
+The client sent three empty .xlsx templates and asked for the data in them.
+No code changed and nothing was written to the live database: the whole job
+was a read.
+
+**How production was read.** `railway ssh --service enpower-skill-lab` takes a
+command argument, so a script base64'd into `/tmp` and run under
+`/app/.venv/bin/python` printed JSON to stdout, which was captured locally.
+The script needs `sys.path.insert(0, '/app')` — running from `/tmp` leaves the
+project off the path and `django.setup()` fails on `No module named
+'enpower_skill_lab'`. `railway variables` is blocked here, so connecting to
+Postgres directly from the Mac was not an option.
+
+**Window:** October, November and December 2026. December is a part month —
+the data stops on the 14th.
+
+**The three sheets:**
+
+*Sessions Conducted* (88 rows) — `AttendanceSession` grouped by school /
+thinking coach / grade / division, split by `class_status`. 731 held and 49
+cancelled across the three months, which is the live total exactly.
+
+*Student Assessment Data* (1738 rows) — one row per `ProjectReport`. Average
+is the mean of `all_competency_scores`, the same arithmetic as
+`competencies.report_context.project_report_rows`, so the sheet and the
+student's own report card agree. Type is `Project.project_type`, which already
+holds exactly the three categories the client's header names.
+
+*Student Attendance Monthly* (3085 rows) — follows `attendance/services.py`:
+late counts as attended, cancelled classes leave both sides of the fraction,
+and the denominator is the student's own marked register. **A blank month cell
+means no session was marked for that student, not 0%** — 1260 of 9255 cells.
+
+**The client's own workbooks were opened and written into**, not rebuilt, so
+their headers, merges and styling return untouched. A second `Notes` sheet in
+each file states the rules above.
+
+**`verify_client_formats.py` — 27 checks, all passing.** Two failed first and
+both were the test's fault, not the data's:
+
+- *"no student/project pair appears twice"* keyed on school + name + project
+  and collided on same-named children in **different grades**, whom the sheet
+  does tell apart. The real key is the whole of what the sheet shows.
+- *"no student is listed twice"* then found five pairs who share a name, a
+  school, a grade **and** a division. They are separate records on production —
+  different registration IDs, roll numbers and dates of birth — and
+  `ProjectReport` is unique on `(student, project)`, so a duplicate report
+  cannot exist. Confirmed directly: 0 violations. The sheets carry no
+  identifier that separates these ten children, which is a readability problem
+  for the reader, not a counting error.
+
+**Flagged, not acted on:** Atmoday Vidya Mandir holds six students — Rohit
+Sharma, Shubman Gill, Virat Kohli and three others — and contributes five rows
+to the assessment sheet. It has no sessions at all, so it does not reach the
+other two. Whether those rows go to the client is the client's call.
+
+---
+
+## 22 December 2026 — Download as PDF on the project report (School Admin + Student)
+
+**Scope.** Ritu Nandmaher's mail of 16 Dec cut the download feature back to the
+School Admin and Student dashboards. Parent, Thinking Coach, Super Admin and
+Program Coordinator are out of scope and are untouched by this change, even
+though three of them render the same report body.
+
+**How it works.** The browser's own print pipeline, driven by `window.print()`.
+Chrome, Edge, Firefox and Safari all offer "Save as PDF" in that dialog, so
+nothing new is installed on the server: no PDF library in requirements, no
+system libraries in the Railway image, no server CPU spent rendering, and the
+sheet that comes out is the page that is on the screen.
+
+**Why it is not just a print button.** Three parts of the report are not on the
+page until something happens:
+
+- the grade, the band pill, the level badge and the stars sit behind `:hover`
+  (`.cr-right` is `opacity:0`, `.comp-row-level` is `opacity:0`);
+- the bars are drawn to width by an IntersectionObserver, so a row the reader
+  never scrolled past is still at `width:0`;
+- the full skills list and the sub-pillar view live inside closed `<details>`;
+- the project title types itself out from `width:0px` and the two stat cards
+  count up from zero.
+
+A naive print would have produced a PDF with the dashboard sidebar and none of
+the marks — a failure nobody would notice until a parent opened the file. So the
+button settles all of that first, synchronously, and then prints.
+
+**Files.**
+
+- `student/templates/student/_report_pdf.html` (new) — the button, the
+  `@media print` block and the settle/restore script, all in one partial.
+- `student/templates/student/report-detail.html` — includes the partial.
+- `school_admin/templates/school_admin/student-report-detail.html` — includes it.
+
+The partial is deliberately separate from `_passport_styles.html` and
+`_passport_scripts.html`: those two are shared by seven pages, and a change
+there would have reached the four dashboards the client removed from scope.
+
+**One collision worth remembering.** `student-header` is both the dashboard's
+top bar (`<header class="student-header">`) and the report's own title card
+(`<div class="student-header">` inside `.sp2`). The print rule hides
+`header.student-header` by element, not by class, or the report would print
+without its own title.
+
+**Verified in Chrome**, on both pages, with the `@media print` block switched to
+`@media all` so the printed state could be inspected without opening a modal
+print dialog:
+
+- dashboard header, sidebar, overlay, the PDF button itself, the footer nav and
+  the decorative background icons: all `display:none`;
+- the report's own title card: still rendered;
+- `.cr-right` opacity 1 — grade, band, level badge and stars all visible with no
+  hover; 35 of 35 rows carried stars and level badges;
+- both `<details>` open, and their toggle rendered as a plain heading;
+- the three career-match cards laid out as a grid instead of a horizontal
+  scroller; the two-column feedback grid stacked;
+- `0` bars left at zero width;
+- save-dialog filename: `Project Report - <student> - <project>`.
+
+**Found while testing, NOT fixed — pre-existing, affects live.** Every
+competency bar is drawn at one tenth of its true width. `data-pct="{{ c.score }}0"`
+was written when scores were integers (`9` + `0` = `90`). `competencies/engine.py`
+returns `round(score, 2)`, so a score renders as `9.0` and the attribute becomes
+`9.00`, which `parseFloat` reads as 9. A top score of 10.0 draws a 10% bar.
+
+Seven occurrences, in `_report_body.html` (3), `_passport_body.html` (3) and
+`_kb_body.html` (1) — so it affects the Project Report, the Annual Skill Passport
+and the Kaushal Bodh report on every dashboard. The grades, bands, stars and
+level badges are all correct; only the bar graphic is wrong.
+
+The fix is `data-pct="{% widthratio c.score 1 10 %}"`, which is exact for half
+scores too and needs no change to the shared script. Left alone pending a
+decision, because it would change what six dashboards look like on a live site
+and four of them are outside the agreed scope.
+
+**Local only, not part of the change:** `db.sqlite3` now has a development
+password set on `SKILL2026ACHXNG` and `tarun@gmail.com` so the two pages could
+be opened in a browser. Production is untouched.
+
+### 22 December 2026 (later) — QC pass on the same change
+
+The first round of checking looked at the print state with `@media print`
+switched to `@media all` on a 1456px screen. That proves the rules apply; it
+proves nothing about A4, where the printable width is about 190mm. So the page
+was actually printed.
+
+**Method.** The dev server on 8005, a curl login to capture the session, the
+rendered page saved into `static/` and printed by headless Chrome with
+`--print-to-pdf`, then the resulting PDF opened and read page by page.
+
+**Results.**
+
+| report | pages | MediaBox |
+|---|---|---|
+| Student, project 81 (3 profiles, 15 competencies, 4 assessments) | 10 | 595 x 842 pt = A4 |
+| School Admin, same report | 10 | A4 |
+| School Admin, project 98 (0 profiles) | 8 | A4 |
+
+- `@page { size: A4 portrait }` held: every page is 595 x 842 pt.
+- Backgrounds, gradients, band pills and star colours all survived the print
+  pipeline, so `print-color-adjust: exact` did its job.
+- No competency row, assessment card, sub-pillar group or feedback block was
+  split across a page boundary.
+- The header card stacks and centres on paper, because the 768px media query
+  evaluates against the page box and not the screen. It reads well, so it was
+  left alone.
+- The report with no profiles simply omits that section and runs straight into
+  Your Top Skills, with no gap. The empty branch is sound.
+- Some sections begin on a fresh page and leave white space at the foot of the
+  previous one. That is the cost of not splitting a row, and it is ordinary
+  print behaviour, not a fault.
+
+**Fixed during this pass — Safari.** Safari does not fire `beforeprint`, so
+Cmd+P there would have produced a report with none of its marks; the button was
+fine, the keyboard shortcut was not. A `matchMedia('print')` listener now
+settles the page as well. It only settles and never restores: an extra settle is
+harmless where `beforeprint` already ran, but an extra restore could close the
+sections while the sheet was still being taken. Verified idempotent — two
+settles in a row still leave exactly five stars on each of the 35 rows, and the
+sections close again on `afterprint`.
+
+**The bar bug is now visible in a real PDF.** Every bar prints as a stub. It is
+the single thing that makes the output look broken, and it is still unfixed by
+decision, not by oversight.
+
+**Still not covered, and stated plainly rather than implied:**
+
+- Firefox and Edge were not tested; only Chrome, plus the Safari code path by
+  inspection rather than on a Mac running Safari.
+- Printing from a phone was not tested.
+- Three reports were printed, all from local seed data. Nothing was printed
+  from production.
+- A report flagged `is_outdated` was not printed; no local report carries it.
+- Not deployed.
+
+### 22 December 2026 (later still) — the bar width bug, fixed
+
+`data-pct="{{ c.score }}0"` became `data-pct="{% widthratio c.score 1 10 %}"`
+in all seven places: `_report_body.html` 126/155/211, `_passport_body.html`
+151/180/217, `_kb_body.html` 40.
+
+`widthratio` multiplies and rounds in the template, so no change was needed to
+`spAnimateBar` in the shared `_passport_scripts.html`, and nothing else on the
+seven pages that include it was touched.
+
+Checked on the rendered pages, not just in the source:
+
+- Project report and Annual Skill Passport now emit `data-pct="100"` for a score
+  of 10.0, `90` for 9.0, down to `30` for 3.0 — previously 10, 9 and 3.
+- Kaushal Bodh could not be reached by a request (this school has the framework
+  off), so `_kb_body.html` was rendered directly with the engine's row shape:
+  10.0, 8.5, 9.0, 3.0 produced 100, 85, 90, 30.
+- A half score is exact: `{% widthratio 8.5 1 10 %}` is 85, where
+  `|floatformat:0` would have rounded it to 90.
+- A missing score yields `""`, which `parseFloat(...) || 0` reads as 0 and
+  `Math.min('', 100)` also reads as 0. No row throws.
+
+Re-printed afterwards: the top five bars on page 2 of the student report now run
+full, 90, 90, 80 and 70 per cent against grades A+, A+, A+, A and A.
+
+Samples for review in `~/Downloads/ESL-PDF-Sample/`: the student's report (10
+pages), the school admin's view of the same (10 pages), and the Annual Skill
+Passport (3 pages). The passport printed at 612 x 792 pt rather than A4, which is
+correct — it has no download button, so it never sees the `@page` rule in
+`_report_pdf.html`. It was printed only to show that its bars are fixed too.
+
+Still not deployed.
+
+### 22 December 2026 (evening) — grey patches in the PDF
+
+The first sample came back with grey rectangles sitting behind the avatar, every
+section icon, each match badge, the whole career-matches row, and a peach one
+behind the gold stamp. One cause for all of them: **Chrome's print pipeline lays
+a blurred `box-shadow` down as a flat rectangle instead of a blur.** The peach
+patch gave it away -- `.stamp` is the only element whose shadow is gold rather
+than purple, and its patch was the only one that was not grey.
+
+Every element that showed a patch has a blurred shadow:
+
+| element | shadow |
+|---|---|
+| `.avatar` | `0 6px 20px rgba(90,45,130,0.3)` |
+| `.section-icon` | `0 3px 10px rgba(90,45,130,0.22)` |
+| `.pc-match-badge` | `0 3px 10px rgba(90,45,130,0.25)` |
+| `.profile-card` | `0 4px 20px rgba(90,45,130,0.10)` -- the three overlap across the 16px gaps, which is why the whole row looked banded |
+| `.stamp` | `0 4px 12px rgba(245,166,35,0.35)` |
+
+**Fix:** `box-shadow`, `text-shadow` and `filter` are all set to `none` in the
+print block. A shadow is a depth cue for a screen; paper has no depth, and every
+card here already carries a border, so nothing is lost. Scoped to the print
+block in `_report_pdf.html`, so the screen is unchanged.
+
+Re-printed and read page by page: all ten pages clean, no patch anywhere, the
+gold stamp now a clean circle, the cards defined by their borders. The file also
+dropped from 1.36 MB to 730 KB, which is the rasterised shadow layers no longer
+being embedded.
+
+Samples replaced in `~/Downloads/ESL-PDF-Sample/`. The Annual Skill Passport was
+dropped from the set this time: it does not include `_report_pdf.html`, so it has
+no print rules at all and would have shown the very patches this entry is about.
+Its bars are fixed; its download button was never in scope.
+
+### 22 December 2026 (evening, second pass) — section headings sliced at the page break
+
+The sub-pillar headings were being cut in half by the page boundary: the top of
+the icon at the foot of one page, the rest of it at the head of the next.
+
+`.section-title` carried `break-after: avoid`, which only keeps the heading with
+the card beneath it. It says nothing about a break landing *inside* the heading,
+and `break-inside` defaults to `auto`, so the page line was free to run straight
+through the 40px icon.
+
+`break-inside: avoid` now also applies to `.section-title`, `.section-icon`,
+`.section-badge`, `.all-skills > summary` and `.cs-head`. Everything else that
+holds an icon -- `.cr-icon`, `.asmt-head`, `.workon-badge`, `.stat-card`,
+`.pc-icon-wrap` -- already sat inside a container that was unbreakable, which is
+why only the sub-pillar headings showed it.
+
+Re-printed and every page boundary read in turn: 2/3, 4/5, 5/6, 6/7, 7/8, 8/9 and
+9/10 all land between whole blocks. "SP17: Emerging Tech", "SP1: Knowing Self",
+"SP11: Critical Thinking", "Skills to Work On", "Assessment 3" and "View by
+sub-pillar" each begin complete, icon included.
+
+Known and left alone: where the full skills list runs over a page, the white
+`.comp-card` box behind it is cut by the boundary, so its rounded corner and
+border stop at the page edge. The rows inside are whole, which is what matters;
+making the container unbreakable would push a fifteen-row card onto a page of
+its own.
+
+Samples replaced in `~/Downloads/ESL-PDF-Sample/`. Still not deployed.

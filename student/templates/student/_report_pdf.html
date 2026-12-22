@@ -1,0 +1,265 @@
+{% comment %}
+Download-as-PDF for the project report.
+
+The page already holds everything the PDF needs; what it does not hold is a
+printable state. Three things are hidden on paper by default -- the score,
+the stars and the band sit behind :hover, the bars are drawn to width by
+script, and two sections are collapsed inside <details>. Printing without
+settling all of that first yields a report with the dashboard chrome and
+none of the marks, which is the one failure that would not be obvious until
+a parent opened the file.
+
+So the button settles the page first, then prints. Chrome, Edge, Firefox and
+Safari all offer "Save as PDF" in that dialog, which is why no PDF library is
+pulled in: nothing to install on the server, and the sheet that comes out is
+the same one on the screen.
+
+Included only by the student's own report page and the school admin's view of
+it -- the scope the client confirmed on 16 Dec 2026. The parent, coach,
+super admin and coordinator pages share the body partial but not this one, so
+they are untouched.
+{% endcomment %}
+<style>
+    /* ---- the button itself (screen only) ---- */
+    .esl-pdf-bar {
+        width: 100%; max-width: 1180px; margin: 0 auto 14px;
+        display: flex; justify-content: flex-end;
+        font-family: 'Nunito', sans-serif; position: relative; z-index: 2;
+    }
+    .esl-pdf-btn {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 10px 20px; border: none; border-radius: 999px; cursor: pointer;
+        font-family: 'Nunito', sans-serif; font-size: 14px; font-weight: 800;
+        color: #fff; background: linear-gradient(135deg, #5A2D82, #7B47A3);
+        box-shadow: 0 4px 14px rgba(90, 45, 130, 0.3);
+        transition: transform .2s, box-shadow .2s;
+    }
+    .esl-pdf-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(90, 45, 130, 0.35); }
+    .esl-pdf-btn:active { transform: scale(0.96); }
+    .esl-pdf-btn .material-symbols-outlined { font-size: 18px; }
+
+    @page { size: A4 portrait; margin: 12mm 10mm; }
+
+    @media print {
+        /* ---- dashboard chrome has no business on the sheet ----
+           header.student-header is the dashboard bar; .sp2 .student-header is
+           the report's own title card and must survive, which is why these
+           are matched by element and not by class alone. */
+        header.student-header, header.header,
+        .student-sidebar, .sidebar,
+        .student-sidebar-overlay, .sidebar-overlay,
+        .esl-pdf-bar,
+        .sp2 .footer-nav, .sp2 .bg-icons, .sp-confetti-container { display: none !important; }
+
+        .student-dashboard-container, .dashboard-container { display: block !important; }
+        .student-main-content, .main-content {
+            margin: 0 !important; padding: 0 !important;
+            width: 100% !important; max-width: none !important; overflow: visible !important;
+        }
+        html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+
+        /* ---- the sheet is narrower than the screen; let the report reflow ---- */
+        .sp2 {
+            width: 100% !important; max-width: 100% !important;
+            margin: 0 !important; padding: 0 !important;
+        }
+        .sp2 *, .sp2 *::before, .sp2 *::after {
+            animation: none !important; transition: none !important;
+
+            /* Chrome's print pipeline does not blur a box-shadow; it lays the
+               shadow down as a flat rectangle, so every shadowed element --
+               the avatar, each section icon, the match badges, the profile
+               cards, the gold stamp -- came out with a grey (or, for the gold
+               one, peach) patch behind it. Paper has no depth to suggest, and
+               every card here is already drawn with a border, so the shadows
+               simply go. */
+            box-shadow: none !important;
+            text-shadow: none !important;
+            filter: none !important;
+        }
+
+        /* ---- bars, badges and gradients are the report, not decoration ---- */
+        html, body, .sp2, .sp2 * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* ---- what :hover was hiding ---- */
+        .sp2 .cr-right {
+            opacity: 1 !important; transform: none !important;
+            pointer-events: auto !important;
+        }
+        .sp2 .comp-row-level { opacity: 1 !important; transform: none !important; }
+        .sp2 .stamp { opacity: 1 !important; }
+
+        /* ---- the two collapsed sections print open, so their toggle reads
+               as a heading rather than a button ---- */
+        .sp2 .all-skills > summary {
+            background: none !important; color: #5A2D82 !important;
+            padding: 0 !important; font-size: 15px !important; cursor: default;
+        }
+        .sp2 .all-skills > summary .material-symbols-outlined { display: none !important; }
+
+        /* ---- screen layouts that do not survive a page: a horizontal
+               scroller, and two columns on a 190mm sheet ---- */
+        .sp2 .profiles-row {
+            display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            overflow: visible !important;
+        }
+        .sp2 .profile-card { min-width: 0 !important; max-width: none !important; padding: 16px !important; }
+        .sp2 .sp-grid2 { display: block !important; }
+        .sp2 .summary-card { margin-top: 18px; }
+        .sp2 .asmt-grid { display: block !important; }
+        .sp2 .asmt-card { margin-bottom: 12px; }
+
+        /* ---- never split a row, a card or a paragraph across two pages ---- */
+        .sp2 .comp-row, .sp2 .comp-note, .sp2 .asmt-card, .sp2 .profile-card,
+        .sp2 .workon-item, .sp2 .fb-item, .sp2 .cs-row, .sp2 .student-header {
+            break-inside: avoid; page-break-inside: avoid;
+        }
+
+        /* A section heading must also survive whole. break-after alone only
+           keeps the heading with the card below it; it says nothing about a
+           break landing inside the heading, and the page line was cutting the
+           sub-pillar icons in half -- top of the circle at the foot of one
+           page, the rest at the head of the next. */
+        .sp2 .section-title, .sp2 .section-icon, .sp2 .section-badge,
+        .sp2 .all-skills > summary, .sp2 .cs-head {
+            break-inside: avoid; page-break-inside: avoid;
+        }
+        .sp2 .section-title { break-after: avoid; page-break-after: avoid; }
+    }
+</style>
+
+<div class="esl-pdf-bar">
+    <button type="button" class="esl-pdf-btn" onclick="eslReportPdf()">
+        <span class="material-symbols-outlined">picture_as_pdf</span>
+        Download as PDF
+    </button>
+</div>
+
+<script>
+    /* The filename the browser offers in the Save dialog comes from
+       document.title, so the page hands it over here rather than letting the
+       parent decide. */
+    window.ESL_PDF_NAME = "Project Report - {{ student.first_name|escapejs }} {{ student.last_name|escapejs }} - {{ report.project.title|escapejs }}";
+
+    (function () {
+        var STAR_FULL = '<svg width="16" height="16" viewBox="0 0 24 24" style="display:block"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="#F5A623"/></svg>';
+        var STAR_EMPTY = '<svg width="16" height="16" viewBox="0 0 24 24" style="display:block"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="#D5C9E6"/></svg>';
+
+        /* The on-screen stars arrive one every 100ms. Printing cannot wait for
+           a timer, so they are built in one pass here. spRenderStars bails out
+           when the row already has stars, so hovering afterwards is a no-op. */
+        function paintStars(row) {
+            var el = row.querySelector('.cr-stars');
+            if (!el || el.children.length) return;
+            var score = parseFloat(row.getAttribute('data-score')) || 0;
+
+            var badge = row.querySelector('.comp-row-level');
+            if (badge && !badge.textContent.trim() && typeof spLevelInfo === 'function') {
+                var lvl = spLevelInfo(score);
+                badge.className = 'comp-row-level ' + lvl.cls;
+                badge.textContent = lvl.text;
+            }
+
+            var stars = score / 2, html = '';   /* 10 -> 5 stars */
+            for (var i = 0; i < 5; i++) {
+                var filled = stars - i;
+                if (filled >= 1) {
+                    html += '<span class="cr-star">' + STAR_FULL + '</span>';
+                } else if (filled > 0) {
+                    html += '<span class="cr-star-partial"><span class="star-base">' + STAR_EMPTY +
+                            '</span><span class="star-fill" style="width:' + Math.round(filled * 100) + '%">' +
+                            STAR_FULL + '</span></span>';
+                } else {
+                    html += '<span class="cr-star">' + STAR_EMPTY + '</span>';
+                }
+            }
+            el.innerHTML = html;
+        }
+
+        /* Settle every animation that starts from nothing. Called before the
+           print dialog opens, from the button and from Ctrl+P alike. */
+        function settle() {
+            var root = document.querySelector('.sp2');
+            if (!root) return;
+
+            /* Collapsed sections hold most of the competencies. */
+            root.querySelectorAll('details').forEach(function (d) {
+                if (!d.open) { d.setAttribute('data-esl-reopen', '1'); d.open = true; }
+            });
+
+            /* The project title types itself out from width:0. */
+            var name = document.getElementById('spName');
+            if (name) {
+                name.style.width = 'auto';
+                name.style.overflow = 'visible';
+                name.style.borderRightColor = 'transparent';
+            }
+
+            /* The stat cards count up from 0 and may still be mid-count. */
+            root.querySelectorAll('[data-target]').forEach(function (el) {
+                var dec = parseInt(el.getAttribute('data-decimals') || '0', 10);
+                var target = parseFloat(el.getAttribute('data-target')) || 0;
+                el.textContent = target.toFixed(dec) + (el.getAttribute('data-suffix') || '');
+            });
+
+            /* Bars are drawn by an IntersectionObserver, so a row the reader
+               never scrolled to is still at width:0. */
+            root.querySelectorAll('.comp-row').forEach(function (row) {
+                var bar = row.querySelector('.cr-bar');
+                if (bar) {
+                    bar.style.transition = 'none';
+                    bar.style.width = Math.min(parseFloat(row.getAttribute('data-pct')) || 0, 100) + '%';
+                    bar.classList.add('bar-filled');
+                }
+                paintStars(row);
+            });
+        }
+
+        /* Put back only what the reader would notice: the sections they had
+           left closed. Filled bars and drawn stars are the page's own resting
+           state, so those stay. */
+        function restore() {
+            document.querySelectorAll('[data-esl-reopen]').forEach(function (d) {
+                d.open = false;
+                d.removeAttribute('data-esl-reopen');
+            });
+        }
+
+        window.eslReportPdf = function () {
+            var title = document.title;
+            document.title = window.ESL_PDF_NAME || title;
+
+            settle();
+
+            window.addEventListener('afterprint', function once () {
+                document.title = title;
+                restore();
+                window.removeEventListener('afterprint', once);
+            });
+
+            /* One frame for the new widths and stars to land before the
+               browser takes its snapshot. */
+            setTimeout(function () { window.print(); }, 60);
+        };
+
+        /* Ctrl+P and the browser's own print menu bypass the button. */
+        window.addEventListener('beforeprint', settle);
+        window.addEventListener('afterprint', restore);
+
+        /* Safari does not fire beforeprint, so Cmd+P there would print a
+           report with none of its marks. It does flip this media query, which
+           is the only hook it gives. Nothing is restored from here: the extra
+           settle is harmless where beforeprint already ran, but an extra
+           restore could close the sections while the sheet is still being
+           taken. */
+        if (window.matchMedia) {
+            var mq = window.matchMedia('print');
+            var onPrintMedia = function (e) { if (e.matches) settle(); };
+            if (mq.addEventListener) mq.addEventListener('change', onPrintMedia);
+            else if (mq.addListener) mq.addListener(onPrintMedia);
+        }
+    })();
+</script>

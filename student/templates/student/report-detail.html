@@ -5,6 +5,12 @@
 {% block extra_css %}{% include 'student/_passport_styles.html' %}{% endblock %}
 
 {% block content %}
+{% comment %}
+    Download as PDF sits above the report rather than inside the shared body
+    partial: the parent and the coach read that same body, and the client
+    scoped the download to the student and the school admin only.
+{% endcomment %}
+{% include 'student/_report_pdf.html' %}
 {% include 'student/_report_body.html' %}
 {% endblock %}
 

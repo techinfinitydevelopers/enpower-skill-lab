@@ -10,8 +10,13 @@
     The same report the student and the parent see, through the same partial.
     The principal gets no extra detail and no less: three different renderings
     of one child's scores is how two of them end up disagreeing.
+
+    Download as PDF is included here and on the student's own page, the two
+    the client kept in scope; the parent and coach pages share the body but
+    not the download.
 {% endcomment %}
 <div style="width:100%;max-width:1536px;margin:0 auto;padding:2rem 1.5rem;">
+{% include 'student/_report_pdf.html' %}
 {% include 'student/_report_body.html' %}
 </div>
 {% endblock %}
