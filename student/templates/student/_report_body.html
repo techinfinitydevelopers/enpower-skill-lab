@@ -123,7 +123,7 @@ parent's view of their child's report, so both stay identical.
         </div>
         <div class="comp-card" id="spCompCard">
             {% for c in report.top_5_competencies %}
-            <div class="comp-row" data-pct="{{ c.score }}0" data-score="{{ c.score }}" onmouseenter="spRenderStars(this)">
+            <div class="comp-row" data-pct="{% widthratio c.score 1 10 %}" data-score="{{ c.score }}" onmouseenter="spRenderStars(this)">
                 <div class="cr-icon"><span class="material-symbols-outlined">{% cycle 'extension' 'psychology' 'forum' 'group' 'lightbulb' 'insights' %}</span></div>
                 <div class="cr-name">
                     {{ c.competency_name }}
@@ -152,7 +152,7 @@ parent's view of their child's report, so both stay identical.
             </summary>
             <div class="comp-card" style="margin-top:14px;">
                 {% for c in report.all_competency_scores %}
-            <div class="comp-row" data-pct="{{ c.score }}0" data-score="{{ c.score }}" onmouseenter="spRenderStars(this)">
+            <div class="comp-row" data-pct="{% widthratio c.score 1 10 %}" data-score="{{ c.score }}" onmouseenter="spRenderStars(this)">
                 <div class="cr-icon"><span class="material-symbols-outlined">{% cycle 'extension' 'psychology' 'forum' 'group' 'lightbulb' 'insights' %}</span></div>
                 <div class="cr-name">
                     {{ c.competency_name }}
@@ -208,7 +208,7 @@ parent's view of their child's report, so both stay identical.
                 </div>
                 <div class="comp-card">
                     {% for c in g.rows %}
-                    <div class="comp-row" data-pct="{{ c.score }}0" data-score="{{ c.score }}" onmouseenter="spRenderStars(this)">
+                    <div class="comp-row" data-pct="{% widthratio c.score 1 10 %}" data-score="{{ c.score }}" onmouseenter="spRenderStars(this)">
                         <div class="cr-icon"><span class="material-symbols-outlined">account_tree</span></div>
                         <div class="cr-name">
                             {{ c.competency_name }}
