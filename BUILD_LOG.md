@@ -3347,3 +3347,27 @@ making the container unbreakable would push a fifteen-row card onto a page of
 its own.
 
 Samples replaced in `~/Downloads/ESL-PDF-Sample/`. Still not deployed.
+
+### 22 December 2026 — deployed
+
+Two commits pushed to `main`, which is what Railway builds from:
+
+- `69275e5` Every bar was drawn at a tenth of its width
+- `436949d` The project report downloads as a PDF
+
+Templates only; `makemigrations --check` was clean, so nothing ran against the
+database.
+
+The site returned 502 for about a minute while Railway swapped the container,
+then came back. Afterwards `/login/` answers 200 and
+`/student/reports/<id>/`, `/school-admin/reports/students/<id>/<id>/` and
+`/student/reports/annual/` all answer 302 to the login page rather than 500, so
+the app booted with the new templates.
+
+**Not confirmed from here:** that the button renders and the PDF comes out right
+*on production*. That needs a login to the live site, and no production
+credentials were used. The Railway CLI on this machine is signed in as an
+account whose only workspace is `bedsandmore-erp`, so the container could not be
+inspected either — the route that `project_prod_read_via_ssh` describes is
+closed until that login is changed. The client-facing check note covers the
+manual verification.
